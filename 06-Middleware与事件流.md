@@ -1,14 +1,14 @@
 # 第 6 章 Middleware、Hook 与事件流（核心）
 
-> 本章讲框架的三套横切机制：2.x 核心扩展机制 **`MiddlewareBase`（现已扩展为 8 个扩展点）**、兼容保留的遗留 `Hook`，以及面向消费端的 **32 种细粒度不可变事件流 `AgentEvent`**。
+> 本章讲框架的三套横切机制：2.x 核心扩展机制 **`MiddlewareBase`（9 个扩展点）**、兼容保留的遗留 `Hook`，以及面向消费端的 **32 种细粒度事件 `AgentEvent`**。
 > 路径前缀：`agentscope-core/src/main/java/io/agentscope/core/`
-> 源码基线：上游 main `80926f92df182d258118456ae458043af0d7e807`（`2.1.0-SNAPSHOT`）。正文描述该提交的当前行为；历史版本差异单独说明。
+> 源码基线：上游 main `bd308edb170cf7c99637ed2597e25a31b4166c48`（`2.1.0-SNAPSHOT`）。正文描述该提交的当前行为；历史版本差异单独说明。
 
-固定提交源码入口：[MiddlewareBase 8 切点](https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/middleware/MiddlewareBase.java#L80)、[最终请求准备契约](https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/middleware/ModelRequestPreparer.java#L28)、[最终请求准备调用](https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L3683)、[事件生产边界与观测](https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L3128)、[工具进度与终态回调](https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L4787)、[ThreadJournal 事件选择性记录](https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/journal/InvocationRecorder.java#L928)。
+固定提交源码入口见 [MiddlewareBase 的 9 个切点](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/middleware/MiddlewareBase.java#L114-L123)、[请求准备契约](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/middleware/ModelRequestPreparer.java#L28)、[请求准备调用](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L3985-L4018)、[事件生产边界](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L3312-L3339)、[工具回调](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L5191)、[日志对事件的筛选](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/journal/InvocationRecorder.java#L1060-L1084)。
 
-## 6.1 MiddlewareBase：8 个扩展点、排序特例与自动切点推断
+## 6.1 MiddlewareBase 的 9 个扩展点
 
-`middleware/MiddlewareBase.java` 的 `ExtensionPoint` 枚举已从早期的 6 个扩展为 **8 个扩展点**——包含 **4 个洋葱包裹切点**、**1 个顺序管道切点**以及 **3 个生命周期通知/收尾切点**：
+`ExtensionPoint` 定义了 4 个包裹执行过程的切点、1 个系统提示词管道、3 个生命周期通知或收尾切点和 1 个终答审核切点。选择时先判断你要改模型输入、控制最终交付，还是观察调用过程。
 
 | 扩展点枚举 | 方法签名模式 | 触发时机与语义边界 |
 |---|---|---|
@@ -18,69 +18,150 @@
 | `ON_MODEL_CALL` | 洋葱：`ModelCallInput → Flux<AgentEvent>` | 包裹单次模型 API 调用（改写 `TextBlockDeltaEvent` 会回灌进最终消息） |
 | `ON_SYSTEM_PROMPT` | 管道：`String → Mono<String>` | `seedSystemMsg` 阶段按 `order()` 从外向内顺序变换系统提示词 |
 | `ON_AGENT_STATE_READY` | 同步通知：`void onAgentStateReady(agent, ctx, state, inputMsgs)` | `beforeAgentExecution` 刚绑定好 `AgentState` 时调用一次；可就地修改本次私有 `inputMsgs` 副本；**抛异常直接中止整次调用** |
-| **`ON_AGENT_EVENT`（2.1 新增）** | 同步只读观测：`void onAgentEvent(agent, ctx, event)` | 在 `recordEvent` 生产边界（绑定 `ExecutionIdentity` 之后、入缓冲或外发之前）同步调用，不依赖下游订阅者背压拉取；**异常会被捕获忽略**，绝不影响主流程 |
+| **`ON_AGENT_EVENT`（2.1 新增）** | 同步只读观测：`void onAgentEvent(agent, ctx, event)` | 在 `recordEvent` 生产边界（绑定 `ExecutionIdentity` 之后、入缓冲或外发之前）同步调用，不依赖下游订阅者背压拉取；记录并忽略 `Exception`，同步耗时仍会影响主流程 |
+| **`ON_FINAL_ANSWER`** | 决策回调 `onFinalAnswer(ctx, input) → Mono<FinalAnswerDecision>` | 终答候选写入会话之前，允许通过、替换或退回给模型再答。激活后会改变实时内容的发布时机 |
 | **`ON_AGENT_FINISH`（2.1 新增）** | 异步收尾：`Mono<Void> onAgentFinish(agent, ctx, result)` | 在 `beforeCallComplete` 中、终态 `Msg` 已产出且首次保存已完成，但**最终 journal `finish` 与 writer 租约释放之前**串行执行（如 Harness 的记忆刷盘与技能使用统计），仍持有活跃的 `RuntimeContext` |
 
-完整嵌套与时序位置：
+下面按普通调用展开，恢复、中断和异常出口见 [第 3 章](03-ReAct主循环.md)。
 
 ```mermaid
 flowchart TB
     subgraph OA["ON_AGENT（包裹整次调用事件流）"]
         SR["acquireCallExecution → beforeAgentExecution<br/>触发 ON_AGENT_STATE_READY（同步就地调整输入）"] --> OSP["seedSystemMsg → ON_SYSTEM_PROMPT 顺序管道"]
         OSP --> ROUND
-        subgraph ROUND["ReAct 每一轮（过程中每次 publishEvent 同步通知 ON_AGENT_EVENT）"]
+        subgraph ROUND["ReAct 循环，经过 recordEvent 的事件会通知 ON_AGENT_EVENT"]
             subgraph OR["ON_REASONING"]
                 subgraph OMC["ON_MODEL_CALL"]
                     PREP["ModelRequestPreparer（可选）"] --> M["RecordedModels → Model#stream"]
                 end
             end
             subgraph OACT["ON_ACTING"]
-                T["CapabilitySurface 裁剪 → PermissionEngine → Toolkit#callTools"]
+                T["授权裁剪 → 宿主计划 → 权限确认 → 工具执行"]
             end
-            OR --> OACT
+            OR -->|"需调用工具"| OACT
             OACT -->|"下一轮"| OR
+            OR -->|"终答或上限总结"| GATE["ON_FINAL_ANSWER 可选审核"]
+            OACT -->|"成功直返"| GATE
+            GATE -->|"退回"| OR
         end
-        ROUND --> FIN["saveStateToSession → host.finish → beforeCallComplete<br/>串行执行 ON_AGENT_FINISH（Mono&lt;Void&gt;，仍在 writer 租约内）"]
+        GATE -->|"通过或未启用"| FIN["保存 → PostCall → 宿主收尾或 beforeCallComplete<br/>串行执行 ON_AGENT_FINISH"]
+        OACT -->|"等待确认或外部结果"| FIN
         FIN --> REL["releaseCallExecution（recorder.finish 释放租约）"]
     end
 ```
 
 ### 排序规则与 `ContextConventionsMiddleware` 特例（`#3846`）
 
-`ReActAgent.Builder#build` 对注册的所有 middleware 按 `Comparator.comparingInt(MiddlewareBase::order).reversed()` 做一次**稳定降序排序**：`order()` 越大越靠外，同值保持注册先后，默认值是 `1`。
+[Builder 在构建时按 order 降序稳定排序](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L8161)，数值越大越靠外，同值按注册顺序。默认值为 [1](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/middleware/MiddlewareBase.java#L189-L191)。
 
-> **重要更正（对照旧版“所有内置 middleware 的 order 都是 1”）**：`#3846` 修复了一个隐蔽的上下文丢失问题——Harness 的 `ContextConventionsMiddleware` 负责在每次调用的 `ON_SYSTEM_PROMPT` 入口重置 `RuntimeContext` 上的 `WorkspaceContextMaterials` 快照。早期它的 `order()` 也是 `1`，如果用户自定义了一个 `order() = 10`（或先注册）的 middleware 往 `WorkspaceContextMaterials` 里塞了业务上下文材料，紧随其后的 `ContextConventionsMiddleware` 就会把用户刚注册的材料一锅端清空！
-> 当前基线中，**`ContextConventionsMiddleware#order()` 显式返回 `Integer.MAX_VALUE - 1000`**，确保框架级的每轮材料池初始化永远排在普通用户中间件（`1` 乃至 `200`）之前；如果真有更高优先级的中间件抢在它前面注册了非 `harness:` 前缀的材料，它会打出明确的 warn 日志提示调低 `order()`。
+例如在系统提示词中添加工作区资料前，Harness 的 [ContextConventionsMiddleware](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-harness/src/main/java/io/agentscope/harness/agent/middleware/ContextConventionsMiddleware.java#L62-L95) 会先重置本次工作区资料快照。它的优先级是 `Integer.MAX_VALUE - 1000`。自定义中间件如果更早添加资料，重置时可能被清空。应让负责补充资料的中间件排在它之后。
 
 ### `activePoints()` 与 `ActivePointsResolver` 自动推断（`#3579`）
 
-构造 Agent 时，`groupMiddlewares` 按每个扩展点预先过滤出参与者列表：
+Agent 构造时用 [groupByPoint](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/middleware/ActivePointsResolver.java#L180-L196) 固定每个切点的列表。排查某个中间件为何没运行时，用 `agent.middlewaresAt(point)` 查看实际列表。[resolve](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/middleware/ActivePointsResolver.java#L108-L123) 的规则如下。
 
-- **显式声明优先**：如果 middleware 覆写 `activePoints()` 返回了非空集合（如 `EnumSet.of(ExtensionPoint.ON_REASONING)`），框架严格以该集合为准（返回空集则全关但保留注册）。
-- **默认返回 `null` 自动按类反射推断（`#3579`）**：`MiddlewareBase#activePoints()` 默认返回 `null`（不再是早期的 `EnumSet.allOf`）。当返回 `null` 时，`ActivePointsResolver` 通过 `ClassValue` 在每个类首次出现时扫描一次方法表，**精准激活该类（含父类）实际覆写了钩子方法的那些扩展点**，既避免了未声明中间件在无关切点上空跑，也避免了新增扩展点时拖慢存量匿名中间件。
-- **继承内置类的陷阱仍在**：core 与 harness 自带的中间件都显式返回了收窄后的 `EnumSet`（如 `TaskReminderMiddleware` 只返回 `ON_SYSTEM_PROMPT` + `ON_REASONING`）。如果你 `extends` 这些内置类并新覆写了别的切点，**必须同步覆写 `activePoints()` 把新切点加进去**，否则不会触发 `null` 自动推断，新覆写的方法永远不会被调用。
+- 返回 `null` 是默认行为。通过 `ClassValue` 缓存反射判断，启用该类实际实现的回调，包含从父类继承的实现。
+- 显式返回集合时以声明范围为准，空集表示全部关闭。例如继承 [TaskReminderMiddleware](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/middleware/TaskReminderMiddleware.java#L81-L83) 后若增加另一个回调，仍须把该切点加入返回集合。
+- `ON_FINAL_ANSWER` 还有一道检查。声明包含它但没有实际实现 `onFinalAnswer` 时，框架会将它剔除。这样旧代码使用 `EnumSet.allOf(...)` 不会意外切换交付模式。反过来，实际覆写方法但显式集合不含这个切点，也不会启用。参见 [声明与实现组合测试](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/test/java/io/agentscope/core/middleware/ActivePointsResolverTest.java#L169-L234)。
 
 ### 在不同切点改写事件流的真实效果边界
 
+下表以未开启终答审核的普通推理为例。打开审核后，实时文本还受后面的发布规则约束。
+
 | 切点 | 改写 `TextBlockDeltaEvent` 是否进入 `AgentState` 历史 | 改写/追加事件能否被下游 `streamEvents` 消费者看到 | 原因 |
 |---|---|---|---|
-| `ON_MODEL_CALL` | **是**（推理轮由 `replaceAccumulatedText` 回灌累加器） | 能 | 位于累加器最终定稿之前、外层 `publishEvent` 之前 |
-| `ON_REASONING` | 否（累加器在内层已定稿） | 能（`reasoning` 在链外 `doOnNext(this::publishEvent)`） | 适合注入面向前端的瞬态 `HintBlockEvent` |
+| `ON_MODEL_CALL` | 可进入（推理轮由 `replaceAccumulatedText` 回灌累加器，仍受后续 Hook 等处理） | 能 | 位于累加器最终定稿之前、外层 `publishEvent` 之前 |
+| `ON_REASONING` | 否（累加器在内层已定稿） | 能（链外通过 `finalAnswerGateEngine.publishEvent` 发布） | 适合注入面向前端的瞬态 `HintBlockEvent` |
 | `ON_AGENT` | 否 | **能（且唯一能同时看到父 Agent 与子 Agent 转发事件的切点）** | 包裹在最外层 sink 出口 |
 | `ON_ACTING` | 否 | **不能**（仅 `RequestStopEvent` 会被外层识别） | `actingStream` 在链内已直接调用 `publishEvent`，脱敏或打标请放 `ON_AGENT` 或工具返回值 |
 
 ### 最终请求准备器：`ModelRequestPreparer`
 
-在 `ON_MODEL_CALL` 洋葱链最内层、真正调用模型前，还可挂载唯一一个 `ModelRequestPreparer`（Harness 用它挂载 `HarnessContextBuilder`）：它在所有中间件改写完成后做最终的 Token 预算裁剪、压缩触发与系统分段拼装，并发出 `CustomEvent("context_build", ...)` 及 `ModelCallStartEvent.metadata["contextManifest"]`。因此启用 Harness 后，`onModelCall` 看到的还不是发给厂商 HTTP 接口的最终字节载荷，真正的最终载荷记录在 `InvocationRecorder#prepareModel` 的 `request/prepared` 日志事件中。
+在 `ON_MODEL_CALL` 洋葱链最内层、真正调用模型前，还可挂载唯一一个 `ModelRequestPreparer`（Harness 用它挂载 `HarnessContextBuilder`）：它在所有中间件改写完成后做最终的 Token 预算裁剪、压缩触发与系统分段拼装，并发出 `CustomEvent("context_build", ...)` 及 `ModelCallStartEvent.metadata["contextManifest"]`。因此启用 Harness 后，`onModelCall` 看到的还不是发给厂商 HTTP 接口的最终字节载荷，[request/prepared](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/journal/InvocationRecorder.java#L1229-L1247) 记录模型名、消息、工具和经日志策略处理的选项。厂商 formatter、SDK 或 HTTP 传输层还可能继续转换请求，日志中没有原始 HTTP 报文的保证。
+
+### 任务清单为什么有时需要重新注入
+
+第 4 章介绍了 `todo_write` 的简短回执。假设压缩后回执还在，原来的工具参数却已被裁掉，模型仅靠回执无法知道具体有哪些任务。这时需要把当前清单重新投影到请求中。
+
+1. [TaskReminderMiddleware](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/middleware/TaskReminderMiddleware.java#L93-L112) 先检查请求准备器是否声明 `handlesTaskProjection()`。如果准备器接管了投影，中间件直接转发，避免同一轮重复拼装。
+2. [TaskContextProjection](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/middleware/TaskContextProjection.java#L39-L106) 检查 `todo_write` 版本和结果状态。对于 `receipt` 回执，要按工具 ID 找到配对调用，校验已解析的 `todos` 摘要。若有原始 JSON，里面的参数也必须匹配。旧式 `full` 回执则与当前清单渲染文本比较。
+3. [构建请求](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/middleware/TaskContextProjection.java#L130-L184) 时先移除旧的合成 `todo_state`。当前清单不可见且有任务或已有修订时，追加最新投影。即使清单可见，已启用的需求或验证结果也可能独立触发注入。对照 [配对丢失](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/test/java/io/agentscope/core/middleware/TaskContextProjectionTest.java#L177-L223) 和 [原始 JSON 变化](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/test/java/io/agentscope/core/middleware/TaskContextProjectionTest.java#L266-L288) 两组测试。
+
+### 终答审核如何影响实时交付
+
+假设客服回复里出现了未经工具确认的配送日期。展示端希望先显示“正在核对”，等日期得到核实后再显示答案。仅在 `ON_AGENT_FINISH` 检查已经太晚，正文可能已被消费者读取。可以在 `onFinalAnswer` 检查候选答案，要求模型根据已有证据重答，或直接换成可交付的助手回复。
+
+[FinishReason](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/middleware/FinishReason.java#L18-L45) 将候选来源分为普通终答 `FINAL_ANSWER`、超过迭代预算后的总结 `MAX_ITERATIONS`、工具直返 `RETURN_DIRECT`。HITL 挂起和普通 Hook 停止跳过审核，合成工具 `generate_response` 成功产生的结构化结果则按 `FINAL_ANSWER` 审核。[FinalAnswerInput](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/middleware/FinalAnswerInput.java#L22-L41) 还包含当前候选、已兑现的重试次数，以及本次调用累计的用量，模型未报告用量时可为空。
+
+```mermaid
+flowchart TB
+    C["候选回复"] --> G{"存在有效审核回调？"}
+    G -->|"无"| P["沿用普通流式交付"]
+    G -->|"有"| REVIEW["发布 final_answer.reviewing"]
+    REVIEW --> CONSULT["按 order 降序依次询问每个审核器<br/>替换稿传给后续审核器，退回意见按顺序合并"]
+    CONSULT -->|"回调异常"| FAIL["调用失败，不发布未通过的候选正文"]
+    CONSULT -->|"全部返回"| VETO{"有任意退回？"}
+    VETO -->|"没有"| ACCEPT["通过必要的结果转换后写入状态<br/>记录本轮结果并发布通过的内容块"]
+    VETO -->|"有"| BUDGET{"已经兑现 10 次重试？"}
+    BUDGET -->|"是"| FAIL
+    BUDGET -->|"否"| RETRY["发布 final_answer.retry<br/>保留原稿和意见，重新推理"]
+    RETRY -->|"下一个候选"| C
+```
+
+[决策工厂](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/middleware/FinalAnswerDecision.java#L79-L145) 与 [顺序执行逻辑](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/FinalAnswerGateEngine.java#L256-L336) 有三点值得结合看。
+
+1. `accept()` 或 `Mono.empty()` 通过当前稿件，`accept(Msg)` 用 `ASSISTANT` 消息替换。后续审核器看到上一位的改稿。
+2. `retry(Msg)` 或 `retry(List<Msg>)` 接受 `USER` 反馈。退回不会跳过后面的审核器。只要有一位要求重答，本轮所有意见合并，交给模型的是原稿与反馈。即便最后一位同意了改稿，前面的退回仍然有效。见 [多个退回与改稿测试](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/test/java/io/agentscope/core/agent/ReActAgentFinalAnswerGateTest.java#L1333-L1430)。
+3. [重试上限](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/FinalAnswerGateEngine.java#L126-L136) 以 Turn 为单位。前 10 次退回可以重试，第 11 次退回在本轮审核器都返回后失败。审核器抛出异常也会结束调用。重试时 [把草稿和意见写入 finalAnswerRetry](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/FinalAnswerGateEngine.java#L529-L595)，同一次任务挂起再恢复仍会累计次数。[上限测试](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/test/java/io/agentscope/core/agent/ReActAgentFinalAnswerGateTest.java#L1450-L1499) 同时核对失败信号和未发布文本。
+
+**一个最小示例**。下面这个中间件只处理纯文本中的配送日期占位符。首次看到占位符就退回，第二次仍未消除就换成确定的提示。示例把自己的重试预算设为一次。实际配送日期是否正确，仍须和业务查询结果核对。
+
+```java
+import io.agentscope.core.agent.RuntimeContext;
+import io.agentscope.core.message.AssistantMessage;
+import io.agentscope.core.message.UserMessage;
+import io.agentscope.core.middleware.FinalAnswerDecision;
+import io.agentscope.core.middleware.FinalAnswerInput;
+import io.agentscope.core.middleware.MiddlewareBase;
+import reactor.core.publisher.Mono;
+
+final class DeliveryDateGate implements MiddlewareBase {
+    @Override
+    public Mono<FinalAnswerDecision> onFinalAnswer(
+            RuntimeContext ctx, FinalAnswerInput input) {
+        if (!input.candidate().getTextContent().contains("{{delivery_date}}")) {
+            return Mono.just(FinalAnswerDecision.accept());
+        }
+        if (input.retryCount() == 0) {
+            return Mono.just(FinalAnswerDecision.retry(
+                    new UserMessage("删除日期占位符。没有已核实的配送日期时，请说明尚未确认。")));
+        }
+        return Mono.just(FinalAnswerDecision.accept(
+                new AssistantMessage("配送日期尚未确认。")));
+    }
+}
+```
+
+在 [ReActAgent 的 Builder](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L7491-L7494) 上调用 `.middleware(new DeliveryDateGate())` 即可注册。示例沿用默认 `activePoints()`，让框架根据方法实现识别切点。若用于结构化输出，替换消息必须满足当前 Schema。
+
+**前端会收到什么？** 启用审核后，[发布逻辑](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/FinalAnswerGateEngine.java#L162-L188) 丢弃每一轮实时的 `TextBlock*` 和 `ThinkingBlock*`，包括中间轮次。合成结构化工具的生命周期事件也会被隐藏。通过后，[按思考块、文本块的顺序重新发布](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/FinalAnswerGateEngine.java#L688-L715)，每块各发一次 start、完整 delta 和 end，其他内容从 `AgentResultEvent` 读取。不要把首个文本 delta 的延迟当作模型的首 token 耗时。
+
+| 消息 | 公开流 | 日志与接入边界 |
+|---|---|---|
+| `final_answer.reviewing`、`final_answer.retry` | 属于 `CUSTOM`，可用于显示进度 | [重试事件](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/FinalAnswerGateEngine.java#L535-L547) 带重试次数和候选来源 |
+| `final_answer.rejected` | 审核引擎直接调用 `recorder.observe`，不发到公开流 | [审计逻辑](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/FinalAnswerGateEngine.java#L663-L673) 会带上原稿文本，有 recorder 时按 [extension/ 名称规则](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/journal/InvocationRecorder.java#L1177-L1187) 记录。日志也需要权限与保留策略，见 [被拒稿件可见性测试](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/test/java/io/agentscope/core/agent/ReActAgentFinalAnswerGateTest.java#L3195-L3226) |
+| 业务自定义事件 | 可以通过 | 自定义进度事件不要夹带草稿内容。即使启用审核，也不能代替业务脱敏 |
+
+只想隐藏工具中间轮次的文字时，[FinalAnswerFilterMiddleware](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/middleware/FinalAnswerFilterMiddleware.java#L35-L61) 在 `ON_REASONING` 按模型轮次缓冲文本，遇到工具调用就过滤该轮。它没有接受、替换、退回的决策能力。已经启用终答审核的 Agent 不需要再靠这个过滤器隐藏候选文本。
 
 ## 6.2 遗留 Hook 与 Tracer：兼容运行但新代码勿用
 
-- **`Hook`（`hook/Hook.java`）**：`@Deprecated(forRemoval = true, since = "2.0.0")`，提供 12 个离散回调点，优先级按 `priority()` 升序（越小越先），位置在 `MiddlewareChain` **内侧**。新功能一律写 `MiddlewareBase`。
+- **`Hook`（`hook/Hook.java`）**：`@Deprecated(forRemoval = true, since = "2.0.0")`，通过 `onEvent` 处理 [12 种 Hook 事件](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/hook/HookEventType.java#L29-L64)，优先级按 `priority()` 升序（越小越先），位置在 `MiddlewareChain` **内侧**。新功能一律写 `MiddlewareBase`。
 - **`Tracer`（`tracing/Tracer.java`）**：同样已废弃，推荐切换为 `OtelTracingMiddleware`（支持传入应用自管 `OpenTelemetry` 实例，产出符合 GenAI 语义约定的 `invoke_agent` / `chat` / `execute_tool` 嵌套 Span 及缓存/推理 Token 属性）。注意旧版 `TelemetryTracer` 位于独立扩展包 `agentscope-extensions-studio` 中。
 
-## 6.3 AgentEvent：32 种不可变流式事件与父子转发链路
+## 6.3 AgentEvent 的 32 种事件与父子转发链路
 
-`event/AgentEventType.java` 定义 **32 种事件类型**（`#4312` 对流式事件类型与载荷做了不可变和合法性加固）：
+[AgentEventType](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/event/AgentEventType.java#L42-L91) 仍有 **32 种事件类型**。终答审核复用 `CUSTOM`，没有新增枚举项。[AgentEvent](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/event/AgentEvent.java#L126-L193) 的 `withExecution`、`withSource`、`withMetadata` 都返回当前实例，观察者应按只读方式处理。
 
 - **生命周期（3）**：`AGENT_START`、`AGENT_RESULT`（携带终态 `Msg`）、`AGENT_END`；
 - **模型调用（2）**：`MODEL_CALL_START`（可带 `contextManifest`）、`MODEL_CALL_END`（带归一化 `ChatUsage`）；
@@ -99,11 +180,15 @@ flowchart TB
     SINK --> OAMW["父级 ON_AGENT 洋葱链"] --> SUB["下游订阅者（SSE / AG-UI / Durable 投影）"]
 ```
 
-记住两条铁律：**① 事件流不是持久化权威**——`AgentEndEvent` 只代表当前响应式流结束，跨断连重放请走 `ThreadJournal` 或 `DurableSession#observe`；**② 工具内切勿 `.block()` 调子 Agent**，否则丢失父 Reactor Context 中的 `AgentEventEmitter`，子 Agent 流式事件会直接断流。
+区分三个观察位置，能解释为什么订阅者、日志和中间件看到的事件数量不同。
+
+- [recordEvent](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L3312-L3339) 为本地事件补充执行身份，调用 recorder，再同步通知 `ON_AGENT_EVENT`。日志会跳过转发来的子事件，并将本地思考和文本增量分别映射到 [presentation/thinking 与 presentation/text](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/journal/InvocationRecorder.java#L1060-L1084)。
+- [AgentStartEvent、AgentResultEvent 与 AgentEndEvent](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L1668-L1724) 直接进入外层 sink。`ON_AGENT_EVENT` 看不到这条路径的所有事件。发生错误或订阅取消时，消费者也不能依赖收到 `AgentEndEvent` 才释放资源。
+- [AgentSpawnTool](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-harness/src/main/java/io/agentscope/harness/agent/tool/AgentSpawnTool.java#L1396-L1425) 为转发的子事件写入 `sourcePath`，通过 Reactor Context 传递父级 emitter。自行另开阻塞订阅可能丢失上下文。需要在断连后读取 Durable 已提交事件时，可用 [DurableSession](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-durable/durable-runtime/src/main/java/io/agentscope/durable/DurableSession.java#L118-L164) 的 `listEvents` 按游标取页，或 `streamEvents`、`subscribeEvents` 持续消费。
 
 ## 6.4 customer_work 实战
 
 > 本节保留 customer_work `17007e4a`（依赖框架 `2.0.3`）的历史应用快照。
 
-- **`MiddlewareOrders` 显式契约**：项目用常量类把 32 个业务治理中间件排成 `200 → 50` 八个优先级段（准入 → 计量 → 审计 → 入站风控 → 出站脱敏 → 工具治理 → 质量 → 预算裁剪）。若升级至当前 `main` 并接入 Harness：内置 `ContextConventionsMiddleware`（`MAX_VALUE - 1000`）会排在 `200` 外面先完成每轮上下文材料池初始化，而其余 `order() = 1` 的内置层仍在 `50` 内侧，顺序契约天然兼容。
-- **全量与增量消费分层**：C 端对话接口只取 `TextBlockDeltaEvent`（流末对跨分片敏感词过滤器执行 `flush()`），管理台则把 32 种事件全量映射为思考面板、工具时间线与 Token 账单。
+- **排序与装配分开核对**。[`MiddlewareOrders`](https://github.com/liulangjietou/customer_work/blob/17007e4a315b47c319d8eefac2f72704bb02aa14/customer-work-starter/src/main/java/com/richard/fyoung/customerwork/core/middleware/MiddlewareOrders.java#L20-L168) 的注释列出七层职责，文件中有 27 个整型优先级常量，从 `AGENT_LIFECYCLE = 200` 到 `CONTEXT_BUDGET = 50`。常量数量无法说明一次请求实际启用了多少个中间件。升级时要对照装配条件、各切点的参与者和 `onFinalAnswer` 对首段正文交付时间的影响。
+- **同一事件在两个前端的用途不同**。[客服端](https://github.com/liulangjietou/customer_work/blob/17007e4a315b47c319d8eefac2f72704bb02aa14/customer-work-starter/src/main/java/com/richard/fyoung/customerwork/core/service/CustomerServiceService.java#L578-L606)先过滤带 `source` 的子 Agent 事件，按 `TextBlockDeltaEvent` 追加正文。`AgentResultEvent` 用来记录收尾原因，只有从未收到正文增量时才补一次全文。管理台分别处理[主 Agent](https://github.com/liulangjietou/customer_work/blob/17007e4a315b47c319d8eefac2f72704bb02aa14/customer-admin-server/src/main/java/com/richard/fyoung/customeradmin/workspace/chat/service/ChatService.java#L543-L622)和[子 Agent](https://github.com/liulangjietou/customer_work/blob/17007e4a315b47c319d8eefac2f72704bb02aa14/customer-admin-server/src/main/java/com/richard/fyoung/customeradmin/workspace/chat/service/ChatService.java#L650-L684)的思考、正文和工具片段，不会为每种事件都生成展示块。

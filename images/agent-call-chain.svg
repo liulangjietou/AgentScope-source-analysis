@@ -1,216 +1,267 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1320 1890" role="img" aria-labelledby="title desc" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif">
-<title id="title">AgentScope Java 2.1.0-SNAPSHOT：agent.call 与 streamEvents 五层调用链</title>
-<desc id="desc">基线 main 80926f92df182d258118456ae458043af0d7e807。公共入口共享 buildAgentStream 核心；四级身份与入口模型解析后经 onAgent 链进入 AgentBase 生命周期；按 Thread 串行准入后获取 ThreadJournal（含 2.0 基线自动导入）或 standalone 状态，解析 CapabilitySurface 授权面；ReAct 推理、宿主恢复边界、授权/权限门与工具派发；onAgentFinish 收尾、双轨状态保存、释放租约与最终事件输出。点击蓝色/绿色/金色标题可直达固定 SHA 源码声明行。</desc>
-<defs>
-  <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-    <path d="M0 0L8 4L0 8Z" fill="#7389a5"/>
-  </marker>
-</defs>
-<rect width="1320" height="1890" rx="18" fill="#0b1220"/>
-
-<text x="38" y="50" font-size="30" fill="#f1f6ff" font-weight="700">agent.call / streamEvents</text>
-<text x="38" y="84" font-size="19" fill="#99adc7" font-weight="400">从公共入口、ThreadJournal 租约、授权裁剪到资源释放 · 五层源码调用全景图</text>
-<text x="890" y="46" font-size="17" fill="#72b6ff" font-weight="600">AgentScope Java 2.1.0-SNAPSHOT</text>
-<text x="890" y="73" font-size="15" fill="#99adc7" font-weight="400">main 80926f92 · 2026-11-27 核对</text>
-<text x="38" y="118" font-size="15" fill="#99adc7" font-weight="400">实线表示必经主干流；虚线表示模式/条件分流。各卡片标题均绑定完整 SHA 源码行号，点击即可跳转。</text>
-
-<!-- Layer 01 -->
-<rect x="34" y="140" width="1252" height="198" rx="15" fill="#101b2d" stroke="#2a3a51"/>
-<text x="56" y="173" font-size="21" fill="#cfe2ff" font-weight="600">01  公共调用入口</text>
-<text x="56" y="199" font-size="15" fill="#99adc7" font-weight="400">HarnessAgent 管理沙箱租约后委托 ReActAgent；DurableRuntime 通过 AgentScopeAdapter 驱动底层 streamEvents。</text>
-
-<rect x="56" y="219" width="385" height="98" rx="10" fill="#16243a" stroke="#324967"/>
-<a xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/agent/AgentBase.java#L244" target="_blank">
-  <text x="74" y="247" font-size="18" fill="#72b6ff" font-weight="600">AgentBase#call</text>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1234 2044" width="1234" height="2044" role="img" aria-labelledby="title desc" font-family="Arial, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif">
+<title id="title">一次 ReAct 调用如何完成</title>
+<desc id="desc">call 与 streamEvents 共享事件流。原生循环处理推理、工具与终答，宿主可从收尾阶段继续。 源码基线 bd308edb170cf7c99637ed2597e25a31b4166c48。各卡片链接到官方仓库的对应声明行。</desc>
+<rect width="1234" height="2044" fill="#091524" rx="16"/>
+<style>a:hover rect{stroke:#bddefd} a:hover text:first-of-type{text-decoration:underline}</style>
+<rect x="40" y="35" width="6" height="63" rx="3" fill="#69e2c2" stroke="none"/>
+<text x="66" y="60" font-size="34" fill="#f1f6ff" font-weight="700" text-anchor="start" data-width="818">一次 ReAct 调用如何完成</text>
+<text x="66" y="97" font-size="19" fill="#b3c6df" font-weight="400" text-anchor="start" data-width="868">从公共入口追到结果交付，沿编号向下读，横向箭头标出局部调用顺序。</text>
+<text x="1194" y="51" font-size="18" fill="#88caff" font-weight="600" text-anchor="end">AgentScope Java  2.1.0-SNAPSHOT</text>
+<text x="1194" y="83" font-size="16" fill="#b3c6df" font-weight="500" text-anchor="end">main  /  bd308edb     ·     2026-12-23</text>
+<path d="M40 124 H1194" stroke="#29425f" stroke-width="1" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="24" y="138" width="44" height="42" rx="11" fill="#88caff" stroke="none"/>
+<text x="46" y="166" font-size="20" fill="#091524" font-weight="700" text-anchor="middle">01</text>
+<text x="90" y="167" font-size="25" fill="#f1f6ff" font-weight="700" text-anchor="start" data-width="1104">公共入口与执行句柄</text>
+<text x="90" y="199" font-size="18" fill="#b3c6df" font-weight="400" text-anchor="start" data-width="1104">call 和 streamEvents 共享 buildAgentStream。需要独立取消某次执行时，可先创建单次订阅的 AgentRun。</text>
+<a data-symbol="call" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/agent/AgentBase.java#L244" target="_blank">
+<title>AgentBase.java · call · L244</title>
+<rect x="90" y="218" width="341" height="116" rx="12" fill="#11243a" stroke="#2c4663"/>
+<rect x="91" y="236" width="4" height="20" rx="2" fill="#88caff" stroke="none"/>
+<text x="109" y="253" font-size="20" fill="#88caff" font-weight="600" text-anchor="start" data-width="238">AgentBase.call</text>
+<text x="415" y="252" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L244</text>
+<text x="109" y="285" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">普通或结构化调用</text>
+<text x="109" y="312" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">callInternal 从流中提取最终结果</text>
 </a>
-<text x="74" y="273" font-size="15" fill="#b1c2d7" font-weight="400">支持普通对话与结构化输出重载</text>
-<text x="74" y="297" font-size="15" fill="#b1c2d7" font-weight="400">经 callInternal 汇入统一事件流核心</text>
-
-<rect x="468" y="219" width="385" height="98" rx="10" fill="#16243a" stroke="#324967"/>
-<a xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L1762" target="_blank">
-  <text x="486" y="247" font-size="18" fill="#72b6ff" font-weight="600">ReActAgent#streamEvents</text>
+<a data-symbol="streamEvents" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L1795" target="_blank">
+<title>ReActAgent.java · streamEvents · L1795</title>
+<rect x="471" y="218" width="341" height="116" rx="12" fill="#11243a" stroke="#2c4663"/>
+<rect x="472" y="236" width="4" height="20" rx="2" fill="#88caff" stroke="none"/>
+<text x="490" y="253" font-size="20" fill="#88caff" font-weight="600" text-anchor="start" data-width="238">streamEvents</text>
+<text x="796" y="252" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L1795</text>
+<text x="490" y="285" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">返回 Flux&lt;AgentEvent&gt;</text>
+<text x="490" y="312" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">订阅时启动这次调用</text>
 </a>
-<text x="486" y="273" font-size="15" fill="#b1c2d7" font-weight="400">输出 32 种细粒度 AgentEvent 流</text>
-<text x="486" y="297" font-size="15" fill="#b1c2d7" font-weight="400">新增 Class / JsonNode 结构化流式重载</text>
-
-<rect x="880" y="219" width="383" height="98" rx="10" fill="#16243a" stroke="#324967"/>
-<a xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L1707" target="_blank">
-  <text x="898" y="247" font-size="18" fill="#72b6ff" font-weight="600">prepareRun / prepareCall</text>
+<a data-symbol="prepareRun" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L1740" target="_blank">
+<title>ReActAgent.java · prepareRun · L1740</title>
+<rect x="852" y="218" width="341" height="116" rx="12" fill="#11243a" stroke="#2c4663"/>
+<rect x="853" y="236" width="4" height="20" rx="2" fill="#88caff" stroke="none"/>
+<text x="871" y="253" font-size="18" fill="#88caff" font-weight="600" text-anchor="start" data-width="238">prepareRun / prepareCall</text>
+<text x="1177" y="252" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L1740</text>
+<text x="871" y="285" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">分别生成事件或消息句柄</text>
+<text x="871" y="312" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">可按本次 runId 取消或中断</text>
 </a>
-<text x="898" y="273" font-size="15" fill="#b1c2d7" font-weight="400">返回惰性单次订阅 AgentRun 句柄</text>
-<text x="898" y="297" font-size="15" fill="#b1c2d7" font-weight="400">按本次 runId 精确取消或协作中断</text>
-
-<path d="M660 338 L660 366" stroke="#7389a5" fill="none" stroke-width="2" marker-end="url(#arrow)"/>
-
-<!-- Layer 02 -->
-<rect x="34" y="374" width="1252" height="198" rx="15" fill="#101b2d" stroke="#2a3a51"/>
-<text x="56" y="407" font-size="21" fill="#cfe2ff" font-weight="600">02  四级身份、入口模型解析与 ON_AGENT 洋葱链</text>
-<text x="56" y="433" font-size="15" fill="#99adc7" font-weight="400">ReActAgent#buildAgentStream → resolveModelAtEntry → buildIdentifiedAgentStream：所有入口只套一层 onAgent。</text>
-
-<rect x="56" y="453" width="385" height="98" rx="10" fill="#16243a" stroke="#324967"/>
-<a xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L1559" target="_blank">
-  <text x="74" y="481" font-size="18" fill="#72b6ff" font-weight="600">buildAgentStream</text>
+<path d="M46 180 V358" stroke="#355472" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="24" y="359" width="44" height="42" rx="11" fill="#88caff" stroke="none"/>
+<text x="46" y="387" font-size="20" fill="#091524" font-weight="700" text-anchor="middle">02</text>
+<text x="90" y="388" font-size="25" fill="#f1f6ff" font-weight="700" text-anchor="start" data-width="1104">身份、模型与中间件</text>
+<text x="90" y="420" font-size="18" fill="#b3c6df" font-weight="400" text-anchor="start" data-width="1104">身份绑定到同一次运行。入口按需解析模型，onAgent 包裹的是整个事件流。</text>
+<a data-symbol="buildAgentStream" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L1592" target="_blank">
+<title>ReActAgent.java · buildAgentStream · L1592</title>
+<rect x="90" y="439" width="341" height="116" rx="12" fill="#11243a" stroke="#2c4663"/>
+<rect x="91" y="457" width="4" height="20" rx="2" fill="#88caff" stroke="none"/>
+<text x="109" y="474" font-size="20" fill="#88caff" font-weight="600" text-anchor="start" data-width="238">buildAgentStream</text>
+<text x="415" y="473" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L1592</text>
+<text x="109" y="506" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">绑定 Agent 身份与执行坐标</text>
+<text x="109" y="533" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">Session → Thread → Turn → Run</text>
 </a>
-<text x="74" y="507" font-size="15" fill="#b1c2d7" font-weight="400">绑定 agent/session/thread/turn/run 身份</text>
-<text x="74" y="531" font-size="15" fill="#b1c2d7" font-weight="400">resolveModelAtEntry 移出事件循环解析模型</text>
-
-<rect x="468" y="453" width="385" height="98" rx="10" fill="#16243a" stroke="#324967"/>
-<a xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L1630" target="_blank">
-  <text x="486" y="481" font-size="18" fill="#72b6ff" font-weight="600">buildIdentifiedAgentStream</text>
+<a data-symbol="getModel" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L6605" target="_blank">
+<title>ReActAgent.java · getModel · L6605</title>
+<rect x="471" y="439" width="341" height="116" rx="12" fill="#11243a" stroke="#2c4663"/>
+<rect x="472" y="457" width="4" height="20" rx="2" fill="#88caff" stroke="none"/>
+<text x="490" y="474" font-size="20" fill="#88caff" font-weight="600" text-anchor="start" data-width="238">getModel</text>
+<text x="796" y="473" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L6605</text>
+<text x="490" y="506" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">优先取上下文中的 Model</text>
+<text x="490" y="533" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">其次解析标识，或用构造时实例</text>
 </a>
-<text x="486" y="507" font-size="15" fill="#b1c2d7" font-weight="400">ON_AGENT 洋葱链包裹 runLifecycle</text>
-<text x="486" y="531" font-size="15" fill="#b1c2d7" font-weight="400">AgentStart → 运行体 → Result / End</text>
-
-<rect x="880" y="453" width="383" height="98" rx="10" fill="#16243a" stroke="#324967"/>
-<a xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L1533" target="_blank">
-  <text x="898" y="481" font-size="18" fill="#72b6ff" font-weight="600">callInternal 取值边界</text>
+<a data-symbol="buildIdentifiedAgentStream" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L1663" target="_blank">
+<title>ReActAgent.java · buildIdentifiedAgentStream · L1663</title>
+<rect x="852" y="439" width="341" height="116" rx="12" fill="#11243a" stroke="#2c4663"/>
+<rect x="853" y="457" width="4" height="20" rx="2" fill="#88caff" stroke="none"/>
+<text x="871" y="474" font-size="18" fill="#88caff" font-weight="600" text-anchor="start" data-width="238">buildIdentifiedAgentStream</text>
+<text x="1177" y="473" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L1663</text>
+<text x="871" y="506" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">onAgent 包裹事件流</text>
+<text x="871" y="533" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">先发 Start，再调用 runLifecycle</text>
 </a>
-<text x="898" y="507" font-size="15" fill="#b1c2d7" font-weight="400">过滤 AgentResultEvent 取最后一条 Msg</text>
-<text x="898" y="531" font-size="15" fill="#b1c2d7" font-weight="400">无结果事件时返回空 Mono（同样触发保存）</text>
-
-<path d="M442 502 L466 502" stroke="#7389a5" fill="none" stroke-width="2" marker-end="url(#arrow)"/>
-<path d="M854 502 L878 502" stroke="#7389a5" fill="none" stroke-width="2" marker-end="url(#arrow)"/>
-<path d="M660 572 L660 600" stroke="#7389a5" fill="none" stroke-width="2" marker-end="url(#arrow)"/>
-
-<!-- Layer 03 -->
-<rect x="34" y="608" width="1252" height="384" rx="15" fill="#101b2d" stroke="#2a3a51"/>
-<text x="56" y="641" font-size="21" fill="#cfe2ff" font-weight="600">03  生命周期：按 Thread 串行准入 → 获取日志/状态 → 解析授权面</text>
-<text x="56" y="667" font-size="15" fill="#99adc7" font-weight="400">AgentBase#runLifecycle → runInContext → runLifecycleBody：同 Thread 串行排队，同 Session 兄弟 Thread 及跨会话并行。</text>
-
-<rect x="56" y="688" width="385" height="96" rx="10" fill="#16243a" stroke="#324967"/>
-<a xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/agent/AgentBase.java#L325" target="_blank">
-  <text x="74" y="716" font-size="18" fill="#72b6ff" font-weight="600">runInContext</text>
+<a data-symbol="resolveModelAtEntry" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L1653" target="_blank">
+<rect x="90" y="569" width="1104" height="53" rx="10" fill="#14293c" stroke="#304e65"/>
+<text x="109" y="602" font-size="18" fill="#88caff" font-weight="600" text-anchor="start" data-width="206">resolveModelAtEntry</text>
+<text x="324" y="602" font-size="17" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="785">配置了 modelIdentity 且上下文未绑定 Model 时，才切到 ModelSchedulers.requests()。</text>
+<text x="1178" y="602" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L1653</text>
 </a>
-<text x="74" y="742" font-size="15" fill="#b1c2d7" font-weight="400">注册优雅停机 requestId · serializeOnKey</text>
-<text x="74" y="766" font-size="15" fill="#b1c2d7" font-weight="400">取消时等待 cancelCleanup 门闩释放</text>
-
-<rect x="468" y="688" width="385" height="96" rx="10" fill="#16243a" stroke="#324967"/>
-<a xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/agent/AgentBase.java#L397" target="_blank">
-  <text x="486" y="716" font-size="18" fill="#72b6ff" font-weight="600">runLifecycleBody</text>
+<path d="M46 401 V646" stroke="#355472" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="24" y="647" width="44" height="42" rx="11" fill="#69e2c2" stroke="none"/>
+<text x="46" y="675" font-size="20" fill="#091524" font-weight="700" text-anchor="middle">03</text>
+<text x="90" y="676" font-size="25" fill="#f1f6ff" font-weight="700" text-anchor="start" data-width="1104">线程准入与资源生命周期</text>
+<text x="90" y="708" font-size="18" fill="#b3c6df" font-weight="400" text-anchor="start" data-width="1104">同一 Agent 实例按 ThreadKey 串行准入。跨实例协调还需考虑日志写租约或其他存储约束。</text>
+<a data-symbol="runInContext" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/agent/AgentBase.java#L325" target="_blank">
+<title>AgentBase.java · runInContext · L325</title>
+<rect x="90" y="727" width="341" height="116" rx="12" fill="#11243a" stroke="#2c4663"/>
+<rect x="91" y="745" width="4" height="20" rx="2" fill="#69e2c2" stroke="none"/>
+<text x="109" y="762" font-size="20" fill="#69e2c2" font-weight="600" text-anchor="start" data-width="238">runInContext</text>
+<text x="415" y="761" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L325</text>
+<text x="109" y="794" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">登记在途请求，按键排队</text>
+<text x="109" y="821" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">同键取消需等清理结束</text>
 </a>
-<text x="486" y="742" font-size="15" fill="#b1c2d7" font-weight="400">Mono.usingWhen 建立异步资源边界</text>
-<text x="486" y="766" font-size="15" fill="#b1c2d7" font-weight="400">acquire → execute → release 三态清理</text>
-
-<rect x="880" y="688" width="383" height="96" rx="10" fill="#16243a" stroke="#324967"/>
-<a xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/agent/AgentBase.java#L450" target="_blank">
-  <text x="898" y="716" font-size="18" fill="#72b6ff" font-weight="600">executeCallBody</text>
+<a data-symbol="runLifecycleBody" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/agent/AgentBase.java#L397" target="_blank">
+<title>AgentBase.java · runLifecycleBody · L397</title>
+<rect x="471" y="727" width="341" height="116" rx="12" fill="#11243a" stroke="#2c4663"/>
+<rect x="472" y="745" width="4" height="20" rx="2" fill="#69e2c2" stroke="none"/>
+<text x="490" y="762" font-size="20" fill="#69e2c2" font-weight="600" text-anchor="start" data-width="238">runLifecycleBody</text>
+<text x="796" y="761" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L397</text>
+<text x="490" y="794" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">Mono.usingWhen 管理资源</text>
+<text x="490" y="821" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">获取 → 执行 → 分情况释放</text>
 </a>
-<text x="898" y="742" font-size="15" fill="#b1c2d7" font-weight="400">notifyPreCall（ON_SYSTEM_PROMPT）→ doCall</text>
-<text x="898" y="766" font-size="15" fill="#b1c2d7" font-weight="400">→ host.finish → beforeCallComplete → postCall</text>
-
-<path d="M442 736 L466 736" stroke="#7389a5" fill="none" stroke-width="2" marker-end="url(#arrow)"/>
-<path d="M854 736 L878 736" stroke="#7389a5" fill="none" stroke-width="2" marker-end="url(#arrow)"/>
-
-<rect x="56" y="814" width="591" height="154" rx="10" fill="#16243a" stroke="#324967"/>
-<a xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L951" target="_blank">
-  <text x="74" y="842" font-size="18" fill="#6cdbb3" font-weight="600">ThreadJournal：acquireCallExecution</text>
+<path d="M439 785 h22 m-8 -7 l8 7 l-8 7" stroke="#88abc9" stroke-width="2.3" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<a data-symbol="acquireCallExecution" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L969" target="_blank">
+<title>ReActAgent.java · acquireCallExecution · L969</title>
+<rect x="852" y="727" width="341" height="116" rx="12" fill="#11243a" stroke="#2c4663"/>
+<rect x="853" y="745" width="4" height="20" rx="2" fill="#69e2c2" stroke="none"/>
+<text x="871" y="762" font-size="20" fill="#69e2c2" font-weight="600" text-anchor="start" data-width="238">acquireCallExecution</text>
+<text x="1177" y="761" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L969</text>
+<text x="871" y="794" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">已开启且配置日志存储时</text>
+<text x="871" y="821" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">创建记录器，获取写租约</text>
 </a>
-<text x="74" y="868" font-size="15" fill="#b1c2d7" font-weight="400">journalEnabled 且配置 ThreadJournalStore 时启用</text>
-<text x="74" y="892" font-size="15" fill="#b1c2d7" font-weight="400">拿 2min writer 租约 + JournalProjection 恢复状态（空 main 自动导入 2.0 存档）</text>
-<text x="74" y="916" font-size="15" fill="#b1c2d7" font-weight="400">启动期若被取消，立即关闭 InvocationRecorder 归还租约（#4072）</text>
-<text x="74" y="940" font-size="15" fill="#b1c2d7" font-weight="400">提交 run/start + input/received + state/checkpoint</text>
-
-<rect x="672" y="814" width="591" height="154" rx="10" fill="#16243a" stroke="#324967"/>
-<a xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L1092" target="_blank">
-  <text x="690" y="842" font-size="18" fill="#e6bd72" font-weight="600">beforeAgentExecution &amp; CapabilitySurface</text>
+<path d="M820 785 h22 m-8 -7 l8 7 l-8 7" stroke="#88abc9" stroke-width="2.3" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<a data-symbol="beforeAgentExecution" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L1114" target="_blank">
+<title>ReActAgent.java · beforeAgentExecution · L1114</title>
+<rect x="90" y="857" width="532" height="116" rx="12" fill="#11243a" stroke="#2c4663"/>
+<rect x="91" y="875" width="4" height="20" rx="2" fill="#69e2c2" stroke="none"/>
+<text x="109" y="892" font-size="20" fill="#69e2c2" font-weight="600" text-anchor="start" data-width="429">beforeAgentExecution</text>
+<text x="606" y="891" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L1114</text>
+<text x="109" y="924" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="498">绑定本次 AgentState，通知 onAgentStateReady</text>
+<text x="109" y="951" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="498">解析 CapabilitySurface，确定可用工具和技能</text>
 </a>
-<text x="690" y="868" font-size="15" fill="#b1c2d7" font-weight="400">Standalone 模式直接从 AgentStateStore 或内存加载槽位</text>
-<text x="690" y="892" font-size="15" fill="#b1c2d7" font-weight="400">实例首次激活槽位时应用 Builder 声明的权限上下文（#3361）</text>
-<text x="690" y="916" font-size="15" fill="#b1c2d7" font-weight="400">触发 ON_AGENT_STATE_READY 同步通知（可调整本次输入副本）</text>
-<text x="690" y="940" font-size="15" fill="#b1c2d7" font-weight="400">执行 CapabilityResolver 解析服务端技能/工具组/工具授权面（#3500）</text>
-
-<path d="M660 784 L350 812" stroke="#7389a5" fill="none" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="6 5"/>
-<path d="M660 784 L960 812" stroke="#7389a5" fill="none" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="6 5"/>
-<path d="M660 992 L660 1020" stroke="#7389a5" fill="none" stroke-width="2" marker-end="url(#arrow)"/>
-
-<!-- Layer 04 -->
-<rect x="34" y="1028" width="1252" height="422" rx="15" fill="#101b2d" stroke="#2a3a51"/>
-<text x="56" y="1061" font-size="21" fill="#cfe2ff" font-weight="600">04  CallExecution：宿主边界、推理、行动与暂停出口</text>
-<text x="56" y="1087" font-size="15" fill="#99adc7" font-weight="400">doCallInner 先检查延迟模型答案（#4218）与 pending 工具 / HITL 确认 / 外部结果，再进入推理或恢复行动；全程同步通知 ON_AGENT_EVENT。</text>
-
-<rect x="56" y="1108" width="591" height="128" rx="10" fill="#16243a" stroke="#324967"/>
-<a xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L3340" target="_blank">
-  <text x="74" y="1136" font-size="18" fill="#6cdbb3" font-weight="600">reasoning → RecordedModels#stream</text>
+<a data-symbol="executeCallBody" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/agent/AgentBase.java#L450" target="_blank">
+<title>AgentBase.java · executeCallBody · L450</title>
+<rect x="662" y="857" width="532" height="116" rx="12" fill="#11243a" stroke="#2c4663"/>
+<rect x="663" y="875" width="4" height="20" rx="2" fill="#69e2c2" stroke="none"/>
+<text x="681" y="892" font-size="20" fill="#69e2c2" font-weight="600" text-anchor="start" data-width="429">executeCallBody</text>
+<text x="1178" y="891" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L450</text>
+<text x="681" y="924" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="498">常规路径执行 preCall → doCall → postCall</text>
+<text x="681" y="951" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="498">宿主已有 resumeResult 时，跳过这三步直接收尾</text>
 </a>
-<text x="74" y="1162" font-size="15" fill="#b1c2d7" font-weight="400">REASONING 边界 → ON_REASONING → ON_MODEL_CALL（含检索）</text>
-<text x="74" y="1186" font-size="15" fill="#b1c2d7" font-weight="400">hostBoundary(MODEL) → ModelRequestPreparer（Harness 驱逐/压缩/预算）</text>
-<text x="74" y="1210" font-size="15" fill="#b1c2d7" font-weight="400">untilInterrupted（Flux#handle 同步判中断 #4088）· 空回复注入提醒</text>
-
-<rect x="672" y="1108" width="591" height="128" rx="10" fill="#16243a" stroke="#324967"/>
-<a xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L4043" target="_blank">
-  <text x="690" y="1136" font-size="18" fill="#e6bd72" font-weight="600">acting → partitionByGrant → runToolBatch</text>
+<path d="M630 915 h22 m-8 -7 l8 7 l-8 7" stroke="#88abc9" stroke-width="2.3" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M46 689 V997" stroke="#355472" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="24" y="998" width="44" height="42" rx="11" fill="#ffcd82" stroke="none"/>
+<text x="46" y="1026" font-size="20" fill="#091524" font-weight="700" text-anchor="middle">04</text>
+<text x="90" y="1027" font-size="25" fill="#f1f6ff" font-weight="700" text-anchor="start" data-width="1104">推理、行动与终答审核</text>
+<text x="90" y="1059" font-size="18" fill="#b3c6df" font-weight="400" text-anchor="start" data-width="1104">doCallInner 检查待恢复结果和未完成工具。runLoop 每次订阅一个阶段，直到返回 LoopDone。</text>
+<a data-symbol="reasoning" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L3612" target="_blank">
+<title>ReActAgent.java · reasoning · L3612</title>
+<rect x="90" y="1078" width="532" height="143" rx="12" fill="#11243a" stroke="#2c4663"/>
+<rect x="91" y="1096" width="4" height="20" rx="2" fill="#ffcd82" stroke="none"/>
+<text x="109" y="1113" font-size="20" fill="#ffcd82" font-weight="600" text-anchor="start" data-width="429">ReasoningStep  /  reasoning</text>
+<text x="606" y="1112" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L3612</text>
+<text x="109" y="1145" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="498">REASONING 边界 → 推理中间件 → 模型中间件</text>
+<text x="109" y="1172" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="498">MODEL 边界后准备请求，累积模型分片</text>
+<text x="109" y="1199" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="498">有待执行的工具时，转入行动阶段</text>
 </a>
-<text x="690" y="1162" font-size="15" fill="#b1c2d7" font-weight="400">hostBoundary(ACTING) → 坏参数隔离（malformedArguments 禁入执行）</text>
-<text x="690" y="1186" font-size="15" fill="#b1c2d7" font-weight="400">CapabilitySurface 授权裁剪先于 PermissionEngine（防越权确认弹窗）</text>
-<text x="690" y="1210" font-size="15" fill="#b1c2d7" font-weight="400">HITL 先落盘 ASKING 再发确认事件（#3699）· ToolExecutor 分区并发执行</text>
-
-<path d="M648 1156 L670 1156" stroke="#7389a5" fill="none" stroke-width="2" marker-end="url(#arrow)"/>
-<path d="M672 1202 L649 1202" stroke="#7389a5" fill="none" stroke-width="2" marker-end="url(#arrow)"/>
-
-<rect x="56" y="1260" width="385" height="164" rx="10" fill="#16243a" stroke="#324967"/>
-<a xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L5649" target="_blank">
-  <text x="74" y="1288" font-size="18" fill="#6cdbb3" font-weight="600">普通结束与结构化输出</text>
+<a data-symbol="acting" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L4388" target="_blank">
+<title>ReActAgent.java · acting · L4388</title>
+<rect x="662" y="1078" width="532" height="143" rx="12" fill="#11243a" stroke="#2c4663"/>
+<rect x="663" y="1096" width="4" height="20" rx="2" fill="#ffcd82" stroke="none"/>
+<text x="681" y="1113" font-size="20" fill="#ffcd82" font-weight="600" text-anchor="start" data-width="429">ActingStep  /  acting</text>
+<text x="1178" y="1112" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L4388</text>
+<text x="681" y="1145" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="498">ACTING 边界 → 检查参数与工具授权</text>
+<text x="681" y="1172" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="498">宿主可准备工具计划，再评估权限并派发</text>
+<text x="681" y="1199" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="498">普通工具结果写回上下文，继续下一轮推理</text>
 </a>
-<text x="74" y="1314" font-size="15" fill="#b1c2d7" font-weight="400">MODEL_STOP：无本地工具且有可见文本</text>
-<text x="74" y="1338" font-size="15" fill="#b1c2d7" font-weight="400">服务端工具同消息已带结果时直接完成</text>
-<text x="74" y="1362" font-size="15" fill="#b1c2d7" font-weight="400">STRUCTURED_OUTPUT：原生或合成工具降级</text>
-<text x="74" y="1386" font-size="15" fill="#b1c2d7" font-weight="400">MAX_ITERATIONS：summarizing 无工具收尾</text>
-
-<rect x="468" y="1260" width="385" height="164" rx="10" fill="#16243a" stroke="#324967"/>
-<a xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L2698" target="_blank">
-  <text x="486" y="1288" font-size="18" fill="#e6bd72" font-weight="600">暂停待续与直接返回</text>
+<path d="M630 1149 h22 m-8 -7 l8 7 l-8 7" stroke="#88abc9" stroke-width="2.3" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M638 1142 l-8 7 l8 7" stroke="#88abc9" stroke-width="2.3" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<a data-symbol="runLoop" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L3576" target="_blank">
+<rect x="90" y="1235" width="1104" height="53" rx="10" fill="#14293c" stroke="#304e65"/>
+<text x="109" y="1268" font-size="18" fill="#ffcd82" font-weight="600" text-anchor="start" data-width="206">runLoop</text>
+<text x="324" y="1268" font-size="17" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="785">runPhase 根据当前状态选择推理或行动。repeat 负责继续循环，空阶段也会结束。</text>
+<text x="1178" y="1268" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L3576</text>
 </a>
-<text x="486" y="1314" font-size="15" fill="#b1c2d7" font-weight="400">PERMISSION_ASKING：等待人工审批回传</text>
-<text x="486" y="1338" font-size="15" fill="#b1c2d7" font-weight="400">TOOL_SUSPENDED：外部工具挂起待结果</text>
-<text x="486" y="1362" font-size="15" fill="#b1c2d7" font-weight="400">HOST_PAUSED：AgentExecutionHost 边界挂起</text>
-<text x="486" y="1386" font-size="15" fill="#b1c2d7" font-weight="400">TOOL_RETURN_DIRECT：工具结果直达用户</text>
-
-<rect x="880" y="1260" width="383" height="164" rx="10" fill="#16243a" stroke="#324967"/>
-<a xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L710" target="_blank">
-  <text x="898" y="1288" font-size="18" fill="#f2a3a3" font-weight="600">错误、中断与取消</text>
+<a data-symbol="gateToolPlan" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L4622" target="_blank">
+<title>ReActAgent.java · gateToolPlan · L4622</title>
+<rect x="90" y="1302" width="341" height="143" rx="12" fill="#11243a" stroke="#2c4663"/>
+<rect x="91" y="1320" width="4" height="20" rx="2" fill="#ffcd82" stroke="none"/>
+<text x="109" y="1337" font-size="20" fill="#ffcd82" font-weight="600" text-anchor="start" data-width="238">权限与暂停</text>
+<text x="415" y="1336" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L4622</text>
+<text x="109" y="1369" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">确认提示发出前先保存 ASKING</text>
+<text x="109" y="1396" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">外部工具可挂起等待回填</text>
+<text x="109" y="1423" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">宿主暂停返回 HOST_PAUSED</text>
 </a>
-<text x="898" y="1314" font-size="15" fill="#b1c2d7" font-weight="400">失败先存已确认安全状态，原样抛原异常</text>
-<text x="898" y="1338" font-size="15" fill="#b1c2d7" font-weight="400">用户中断补齐悬空工具错误结果再保存</text>
-<text x="898" y="1362" font-size="15" fill="#b1c2d7" font-weight="400">停机中断标记 shutdownInterrupted 防重入</text>
-<text x="898" y="1386" font-size="15" fill="#b1c2d7" font-weight="400">订阅取消进入 releaseCallExecution 清理</text>
-
-<path d="M660 1450 L660 1478" stroke="#7389a5" fill="none" stroke-width="2" marker-end="url(#arrow)"/>
-
-<!-- Layer 05 -->
-<rect x="34" y="1486" width="1252" height="334" rx="15" fill="#101b2d" stroke="#2a3a51"/>
-<text x="56" y="1519" font-size="21" fill="#cfe2ff" font-weight="600">05  状态落盘、ON_AGENT_FINISH 收尾、租约释放与最终事件</text>
-<text x="56" y="1545" font-size="15" fill="#99adc7" font-weight="400">saveStateToSession 按持久模式分流；在 writer 租约释放前运行 ON_AGENT_FINISH，最后发出 AgentResultEvent / AgentEndEvent。</text>
-
-<rect x="56" y="1566" width="591" height="106" rx="10" fill="#16243a" stroke="#324967"/>
-<a xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L618" target="_blank">
-  <text x="74" y="1594" font-size="18" fill="#6cdbb3" font-weight="600">ThreadJournal：checkpoint + main 镜像</text>
+<a data-symbol="gate" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/FinalAnswerGateEngine.java#L406" target="_blank">
+<title>FinalAnswerGateEngine.java · gate · L406</title>
+<rect x="471" y="1302" width="341" height="143" rx="12" fill="#11243a" stroke="#2c4663"/>
+<rect x="472" y="1320" width="4" height="20" rx="2" fill="#c7b9ff" stroke="none"/>
+<text x="490" y="1337" font-size="20" fill="#c7b9ff" font-weight="600" text-anchor="start" data-width="238">ON_FINAL_ANSWER</text>
+<text x="796" y="1336" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L406</text>
+<text x="490" y="1369" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">审核可通过、替换或退回重试</text>
+<text x="490" y="1396" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">激活时拦截实时正文与思考</text>
+<text x="490" y="1423" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">通过后投递核准内容</text>
 </a>
-<text x="74" y="1620" font-size="15" fill="#b1c2d7" font-weight="400">InvocationRecorder#checkpoint 提交状态与 AgentExecutionPosition</text>
-<text x="74" y="1644" font-size="15" fill="#b1c2d7" font-weight="400">mirrorMainThreadState 将 main 线程同步镜像回 2.0 AgentStateStore</text>
-
-<rect x="672" y="1566" width="591" height="106" rx="10" fill="#16243a" stroke="#324967"/>
-<a xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L663" target="_blank">
-  <text x="690" y="1594" font-size="18" fill="#e6bd72" font-weight="600">Standalone：saveStoredState（CAS）</text>
+<a data-symbol="applyRetry" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/FinalAnswerGateEngine.java#L529" target="_blank">
+<title>FinalAnswerGateEngine.java · applyRetry · L529</title>
+<rect x="852" y="1302" width="341" height="143" rx="12" fill="#11243a" stroke="#2c4663"/>
+<rect x="853" y="1320" width="4" height="20" rx="2" fill="#c7b9ff" stroke="none"/>
+<text x="871" y="1337" font-size="20" fill="#c7b9ff" font-weight="600" text-anchor="start" data-width="238">审核退回</text>
+<text x="1177" y="1336" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L529</text>
+<text x="871" y="1369" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">草稿和反馈写入待重试状态</text>
+<text x="871" y="1396" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">携带反馈重新推理</text>
+<text x="871" y="1423" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">同一 Turn 重试 10 次再退回则报错</text>
 </a>
-<text x="690" y="1620" font-size="15" fill="#b1c2d7" font-weight="400">仅未启用 ThreadJournal 且配置了 AgentStateStore 时执行</text>
-<text x="690" y="1644" font-size="15" fill="#b1c2d7" font-weight="400">persistAgentStateCas 乐观并发校验 + beginStateWrite 在途写登记</text>
-
-<rect x="56" y="1694" width="591" height="106" rx="10" fill="#16243a" stroke="#324967"/>
-<a xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L1076" target="_blank">
-  <text x="74" y="1722" font-size="18" fill="#72b6ff" font-weight="600">beforeCallComplete &amp; releaseCallExecution</text>
+<a data-symbol="fromReason" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/agent/RunOutcome.java#L57" target="_blank">
+<rect x="90" y="1459" width="1104" height="53" rx="10" fill="#14293c" stroke="#304e65"/>
+<text x="109" y="1492" font-size="18" fill="#ffa8a0" font-weight="600" text-anchor="start" data-width="206">RunOutcome</text>
+<text x="324" y="1492" font-size="17" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="785">流正常结束也可表示暂停或失败。MAX_ITERATIONS 和 ALL_TOOLS_DENIED 都归入 FAILED。</text>
+<text x="1178" y="1492" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L57</text>
 </a>
-<text x="74" y="1748" font-size="15" fill="#b1c2d7" font-weight="400">成功结果先执行 ON_AGENT_FINISH 异步中间件链（仍在活跃上下文内）</text>
-<text x="74" y="1772" font-size="15" fill="#b1c2d7" font-weight="400">recorder.finish 写 run/end 并释放 writer；取消时等待 closeStateWrites（#3924）</text>
-
-<rect x="672" y="1694" width="591" height="106" rx="10" fill="#16243a" stroke="#324967"/>
-<a xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/80926f92df182d258118456ae458043af0d7e807/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L1630" target="_blank">
-  <text x="690" y="1722" font-size="18" fill="#72b6ff" font-weight="600">最终事件与调用返回</text>
+<path d="M46 1040 V1536" stroke="#355472" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="24" y="1537" width="44" height="42" rx="11" fill="#69e2c2" stroke="none"/>
+<text x="46" y="1565" font-size="20" fill="#091524" font-weight="700" text-anchor="middle">05</text>
+<text x="90" y="1566" font-size="25" fill="#f1f6ff" font-weight="700" text-anchor="start" data-width="1104">保存、收尾与释放</text>
+<text x="90" y="1598" font-size="18" fill="#b3c6df" font-weight="400" text-anchor="start" data-width="1104">常规 doCall 在 postCall 前保存状态。成功产出消息后才进入收尾，出错与取消另有清理路径。</text>
+<a data-symbol="saveStateToSession" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L625" target="_blank">
+<title>ReActAgent.java · saveStateToSession · L625</title>
+<rect x="90" y="1617" width="532" height="116" rx="12" fill="#11243a" stroke="#2c4663"/>
+<rect x="91" y="1635" width="4" height="20" rx="2" fill="#69e2c2" stroke="none"/>
+<text x="109" y="1652" font-size="20" fill="#69e2c2" font-weight="600" text-anchor="start" data-width="429">saveStateToSession</text>
+<text x="606" y="1651" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L625</text>
+<text x="109" y="1684" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="498">有记录器时提交 checkpoint，再按条件镜像</text>
+<text x="109" y="1711" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="498">无记录器时尝试写入独立状态存储</text>
 </a>
-<text x="690" y="1748" font-size="15" fill="#b1c2d7" font-weight="400">资源释放完成后向外发送 AgentResultEvent（携带终态 Msg）</text>
-<text x="690" y="1772" font-size="15" fill="#b1c2d7" font-weight="400">doFinally 发出 AgentEndEvent 并关闭流；错误沿 onError 通道传播</text>
-
-<path d="M648 1747 L670 1747" stroke="#7389a5" fill="none" stroke-width="2" marker-end="url(#arrow)"/>
-
-<text x="38" y="1852" font-size="15" fill="#99adc7" font-weight="400">源码基线  80926f92df182d258118456ae458043af0d7e807</text>
-<text x="38" y="1876" font-size="14" fill="#99adc7" font-weight="400">对应本指南第 2、3、4、6、7 章；全部方法行号由 scripts/verify_docs.py 自动核验。</text>
+<a data-symbol="usesStandaloneMainStateStore" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L671" target="_blank">
+<title>ReActAgent.java · usesStandaloneMainStateStore · L671</title>
+<rect x="662" y="1617" width="532" height="116" rx="12" fill="#11243a" stroke="#2c4663"/>
+<rect x="663" y="1635" width="4" height="20" rx="2" fill="#69e2c2" stroke="none"/>
+<text x="681" y="1652" font-size="20" fill="#69e2c2" font-weight="600" text-anchor="start" data-width="429">主线程镜像条件</text>
+<text x="1178" y="1651" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L671</text>
+<text x="681" y="1684" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="498">同时满足 main 线程、已配置 AgentStateStore、</text>
+<text x="681" y="1711" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="498">上下文没有 AgentExecutionHost 三项条件</text>
+</a>
+<a data-symbol="finishInvocation" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/agent/AgentBase.java#L507" target="_blank">
+<title>AgentBase.java · finishInvocation · L507</title>
+<rect x="90" y="1747" width="341" height="143" rx="12" fill="#11243a" stroke="#2c4663"/>
+<rect x="91" y="1765" width="4" height="20" rx="2" fill="#88caff" stroke="none"/>
+<text x="109" y="1782" font-size="20" fill="#88caff" font-weight="600" text-anchor="start" data-width="238">finishInvocation</text>
+<text x="415" y="1781" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L507</text>
+<text x="109" y="1814" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">有宿主时由 host.finish 调度</text>
+<text x="109" y="1841" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">在 FINALIZATION 边界继续</text>
+<text x="109" y="1868" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">beforeCallComplete 运行收尾钩子</text>
+</a>
+<a data-symbol="releaseCallExecution" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L1098" target="_blank">
+<title>ReActAgent.java · releaseCallExecution · L1098</title>
+<rect x="471" y="1747" width="341" height="143" rx="12" fill="#11243a" stroke="#2c4663"/>
+<rect x="472" y="1765" width="4" height="20" rx="2" fill="#88caff" stroke="none"/>
+<text x="490" y="1782" font-size="20" fill="#88caff" font-weight="600" text-anchor="start" data-width="238">releaseCallExecution</text>
+<text x="796" y="1781" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L1098</text>
+<text x="490" y="1814" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">有日志时执行 recorder.finish</text>
+<text x="490" y="1841" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">释放本次写租约</text>
+<text x="490" y="1868" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">取消时再等待在途写入结束</text>
+</a>
+<path d="M439 1818 h22 m-8 -7 l8 7 l-8 7" stroke="#88abc9" stroke-width="2.3" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<a data-symbol="callInternal" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L1566" target="_blank">
+<title>ReActAgent.java · callInternal · L1566</title>
+<rect x="852" y="1747" width="341" height="143" rx="12" fill="#11243a" stroke="#2c4663"/>
+<rect x="853" y="1765" width="4" height="20" rx="2" fill="#88caff" stroke="none"/>
+<text x="871" y="1782" font-size="20" fill="#88caff" font-weight="600" text-anchor="start" data-width="238">结果与流结束</text>
+<text x="1177" y="1781" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L1566</text>
+<text x="871" y="1814" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">正常有值时先发 Result 再发 End</text>
+<text x="871" y="1841" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">call 取最后一个结果的 Msg</text>
+<text x="871" y="1868" font-size="18" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="307">无结果事件时返回空 Mono</text>
+</a>
+<path d="M820 1818 h22 m-8 -7 l8 7 l-8 7" stroke="#88abc9" stroke-width="2.3" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<a data-symbol="saveStateAfterCallFailure" xlink:href="https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L722" target="_blank">
+<rect x="90" y="1904" width="1104" height="53" rx="10" fill="#14293c" stroke="#304e65"/>
+<text x="109" y="1937" font-size="18" fill="#ffa8a0" font-weight="600" text-anchor="start" data-width="206">异常保存</text>
+<text x="324" y="1937" font-size="17" fill="#d3e0f1" font-weight="400" text-anchor="start" data-width="785">保存失败时保留原调用异常。已派发且结果未知的外部操作，须核实副作用后再恢复。</text>
+<text x="1178" y="1937" font-size="15" fill="#b3c6df" font-weight="500" text-anchor="end">L722</text>
+</a>
+<path d="M40 1983 H1194" stroke="#29425f" stroke-width="1" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="40" y="2017" font-size="16" fill="#b3c6df" font-weight="500" text-anchor="start">点击卡片查看源码声明行   /   第 2、3、4、5、6 章</text>
+<text x="1194" y="2017" font-size="15" fill="#b3c6df" font-weight="400" text-anchor="end">bd308edb170cf7c99637ed2597e25a31b4166c48</text>
 </svg>
