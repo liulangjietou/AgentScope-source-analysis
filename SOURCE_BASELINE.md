@@ -89,6 +89,22 @@
 | [ExecutionRecovery#resolve](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-durable/durable-runtime/src/main/java/io/agentscope/durable/ExecutionRecovery.java#L41) | 按已保存状态和执行器能力决定是否启动、查询或取消 |
 | [DurableThread#checkpointHistory](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-durable/durable-runtime/src/main/java/io/agentscope/durable/DurableThread.java#L207) | 查询可恢复候选及限制 |
 | [DurableSession#streamEvents](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-durable/durable-runtime/src/main/java/io/agentscope/durable/DurableSession.java#L141) | 提交事件与实时预览订阅入口 |
+| [PermissionEngine#checkPermission](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/permission/PermissionEngine.java#L142) | 规则、工具自检与五种模式的决策顺序 |
+| [GracefulShutdownManager](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/shutdown/GracefulShutdownManager.java#L41) | 停机状态、超时信号与会话保存 |
+| [ChannelRouter#resolveRoute](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-harness/src/main/java/io/agentscope/harness/agent/gateway/channel/ChannelRouter.java#L82) | 渠道消息的 Agent 选择与会话范围 |
+| [HarnessGateway#buildRuntimeContext](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-harness/src/main/java/io/agentscope/harness/agent/gateway/HarnessGateway.java#L294) | 调用方、解析器与网关字段的合并顺序 |
+| [PlanModeMiddleware#onActing](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-harness/src/main/java/io/agentscope/harness/agent/middleware/PlanModeMiddleware.java#L205) | 计划模式下的工具拦截 |
+| [MemoryConsolidator#consolidate](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-harness/src/main/java/io/agentscope/harness/agent/memory/MemoryConsolidator.java#L199) | 日记合并、校验与水位推进 |
+| [HarnessSkillMiddleware#onSystemPrompt](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-harness/src/main/java/io/agentscope/harness/agent/middleware/HarnessSkillMiddleware.java#L309) | 每次调用的技能目录计算 |
+| [SkillPromoter#promote](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-harness/src/main/java/io/agentscope/harness/agent/skill/curator/SkillPromoter.java#L87) | 草稿扫描、审批与晋升 |
+| [LocalTeamClient#claimTask](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-harness/src/main/java/io/agentscope/harness/agent/team/LocalTeamClient.java#L127) | 团队任务认领与前置检查 |
+| [AsyncToolMiddleware#onActing](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-harness/src/main/java/io/agentscope/harness/agent/middleware/AsyncToolMiddleware.java#L106) | 整批超时后转后台与结果投递 |
+| [AguiRequestProcessor#process](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-extensions/agentscope-extensions-protocol/agentscope-extensions-agui/src/main/java/io/agentscope/core/agui/processor/AguiRequestProcessor.java#L137) | AG-UI 请求的确认校验与执行 |
+| [TransactionalSessionBackend#claimForExecution](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-durable/durable-runtime/src/main/java/io/agentscope/durable/TransactionalSessionBackend.java#L1918) | 租约认领、代次递增与崩溃计数 |
+| [TransactionalSessionBackend#recordFailure](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-durable/durable-runtime/src/main/java/io/agentscope/durable/TransactionalSessionBackend.java#L2122) | 按 Turn 累计失败与退避 |
+| [RocketMqTurnScheduler#repair](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-extensions/agentscope-extensions-durable-rocketmq/src/main/java/io/agentscope/extensions/durable/rocketmq/RocketMqTurnScheduler.java#L760) | 未确认派发与子线程结果的补发 |
+| [WorkerRuntime#prepare](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-durable/durable-worker/src/main/java/io/agentscope/durable/worker/WorkerRuntime.java#L504) | 执行节点认领、授权与派发标记 |
+| [TransactionalExecutionStore#reconcile](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-durable/durable-worker/src/main/java/io/agentscope/durable/worker/TransactionalExecutionStore.java#L1051) | `UNKNOWN` 停止自动恢复后的对账 |
 
 ## 应用示例边界
 
@@ -128,3 +144,31 @@ mvn -pl :agentscope-durable-example-super-agent -am package \
 ```
 
 上面省略本机离线缓存的路径与参数。另用同一目录依次运行 `dispatch → resume → resume`，结果见[第 12 章](12-应用装配实战.md)。未执行上游全仓 `clean verify`、在线模型调用或多节点部署验收。
+
+### 第 8、13～15 章的补充核对
+
+同日用 JDK 17 离线运行三组定向测试，合计 538 个用例，无失败或错误，1 个按上游条件跳过。
+
+| 模块 | 用例数 | 测试类 |
+|---|---:|---|
+| `agentscope-core` | 67 | `PermissionEngineTest`、`GracefulShutdownTest` |
+| `agentscope-harness` | 340（跳过 1） | 网关、计划模式（含子 Agent 继承）、记忆、技能治理、团队、异步工具与重复失败相关测试 |
+| AG-UI 扩展与 starter | 60 | `AguiResumeCoordinatorTest`、`AguiRequestProcessorTest`、`AguiMvcControllerTest`、`ThreadSessionManagerTest` |
+| `durable-runtime`、`durable-worker` | 44 | `DurableRuntimeTest`、`ExecutionRecoveryTest`、`WorkerRuntimeTest`、`BatchExecutorTest` |
+| RocketMQ 扩展 | 27 | `RocketMqTurnSchedulerTest`、`RocketMqWakeupsTest`，均使用模拟客户端 |
+
+上游测试没有直接断言的组合，用独立的 Java 程序调用固定提交编译出的类来验证。这些程序不属于本仓库，也没有修改上游源码。需要模型时使用脚本化的假模型。
+
+| 探针 | 做法 | 观察结果 | 正文 |
+|---|---|---|---|
+| 权限矩阵 | 对只读、可写、自检和危险路径工具，逐一切换五种模式 | 普通可写工具在 `BYPASS` 下放行，`EXPLORE` 与 `DONT_ASK` 下拒绝。带内容的规则在 `write_file` 上不匹配 | 13.3、13.4 |
+| 始终允许 | 接受建议规则后，在同一实例与新实例中再次调用 | 是否生效取决于有无状态存储和 Builder 预置规则 | 13.5 |
+| 私聊会话键 | Alice、Bob 使用四种 `DmScope` | `MAIN` 下会话编号相同，`PER_PEER` 与 `PER_CHANNEL_PEER` 的键相同 | 14.1 |
+| 技能晋升 | 将同一段危险脚本放在不同目录后晋升 | 四个标准目录内被拒绝，`extra/` 中的脚本随技能进入主目录 | 14.6 |
+| 团队任务 | 前置任务失败后认领后续任务，再用两个客户端共用存储 | 后续任务保持阻塞，第二个客户端的消息覆盖第一个 | 14.7 |
+| 整批超时 | 10 毫秒与 1.5 秒的工具同批调用，时限 400 毫秒 | 快工具的同一调用编号有占位和真实两条结果 | 14.8 |
+| AG-UI 确认 | 两个处理器实例，相同 `threadId`，不同用户 | 另一实例无法恢复，其他用户被未处理的确认挡住 | 8.2 |
+| 失败累计 | SQLite 后端，每次先提交已完成的步骤再抛 `UNAVAILABLE`，上限 3 次重试 | 执行 4 次后 `failures=4`，状态 `FAILED` | 15.3 |
+| `UNKNOWN` 停止时间 | SQLite 执行存储，默认参数，执行器始终返回 `UNKNOWN` | 启动 1 次、查询 7 次，约 13.1 秒后停止自动恢复 | 15.5 |
+
+时间数据来自单台开发机的一次运行，只用于说明退避节奏，不是性能指标。未验证的部分包括真实 RocketMQ 集群、多节点网络分区、真实 IM 渠道，以及模型厂商对重复工具结果编号的处理。
