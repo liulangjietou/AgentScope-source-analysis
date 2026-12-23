@@ -9,6 +9,9 @@
 | 模型输出了一段话，为什么页面没显示？ | [第 6 章 · 终答审核](06-Middleware与事件流.md) | [公开事件过滤](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/FinalAnswerGateEngine.java#L163-L194)与 [审核重试测试](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/test/java/io/agentscope/core/agent/ReActAgentFinalAnswerGateTest.java#L1450-L1499) |
 | 工具超时，重启后会不会重复执行？ | [第 11 章 · 工具恢复决策图](11-Durable持久执行与恢复.md) | [派发标记](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-durable/durable-runtime/src/main/java/io/agentscope/durable/TransactionalSessionBackend.java#L3603-L3624)、[已受理的原操作如何处理](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-durable/durable-runtime/src/test/java/io/agentscope/durable/ExecutionRecoveryTest.java#L113-L154) |
 | 历史消息里有大量截图，如何控制上下文？ | [第 7 章 · 压缩与工作区](07-Harness工程化外壳.md) | [图片处理顺序](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-harness/src/main/java/io/agentscope/harness/agent/middleware/ContextImageOffloader.java#L55-L112)和[跨存储移动边界](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-harness/src/main/java/io/agentscope/harness/agent/filesystem/CompositeFilesystem.java#L955-L1015) |
+| 配了权限规则，工具还是直接执行或反复询问 | [第 13 章 · 权限决策矩阵](13-Core权限决策与优雅停机.md) | [决策顺序](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/permission/PermissionEngine.java#L142-L181) |
+| 不同用户的聊天为什么进了同一个会话？ | [第 14 章 · 渠道路由](14-Harness关键流程.md) | [`DmScope` 默认值](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-harness/src/main/java/io/agentscope/harness/agent/gateway/channel/DmScope.java#L38-L40) |
+| 任务一直排队，或失败几次后不再恢复 | [第 15 章 · 认领状态与排查表](15-Durable调度与执行节点.md) | [认领结果](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-durable/durable-runtime/src/main/java/io/agentscope/durable/SessionBackend.java#L246-L255) |
 | 想在本地看到一轮任务跨进程继续 | [第 12 章 · 工单 CS-0317](12-应用装配实战.md) | [两阶段脚本](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-examples/super-agent/run.sh#L9-L26)及源码测试，示例使用离线模型 |
 
 [基线与核对记录](SOURCE_BASELINE.md)给出完整 SHA、模块计数口径、源码索引和复验方法。第 9 章的 `customer_work` 使用独立的历史快照 `17007e4a`，依赖 `2.0.3`。不同版本的行为差异见[第 10 章](10-避坑清单.md)。
@@ -36,6 +39,9 @@
 | 10 | [避坑清单](10-避坑清单.md) | 历史问题在当前源码中的状态，以及 `v2.0.4` / `v2.0.5` / `v2.1.0-beta2` / `main` 如何对照升级？ |
 | 11 | [Durable 持久执行与恢复](11-Durable持久执行与恢复.md) | 断线、失去租约、暂停、工具结果未知时分别如何继续？ |
 | 12 | [应用装配实战](12-应用装配实战.md) | Super Agent、Personal Agent 和 Managed Agents 分别在哪里接手会话、执行和授权？ |
+| 13 | [Core 权限决策与优雅停机](13-Core权限决策与优雅停机.md) | 五种权限模式怎样决定放行、询问或拒绝，停机时正在执行的调用怎样保存？ |
+| 14 | [Harness 关键流程](14-Harness关键流程.md) | 渠道消息、计划模式、长期记忆、技能晋升、团队任务和后台工具各按什么规则运行？ |
+| 15 | [Durable 调度与执行节点](15-Durable调度与执行节点.md) | 任务由谁唤醒，失败几次会停，本地、SSE 与 RocketMQ 执行节点怎样选择和下线？ |
 
 ## 三、全局架构图
 

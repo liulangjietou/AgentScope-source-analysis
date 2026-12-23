@@ -193,6 +193,8 @@ flowchart TB
 2. **先落盘、再发确认事件（`#3699`，已回合 `2.0.5`）**：旧实现先向 SSE 流推出 `RequireUserConfirmEvent`，等到流末尾 `doCall` 退出时才异步保存 `ASKING` 状态。自动化测试或低延迟前端一收到事件立刻发回确认请求，新请求读存储时老请求的 `ASKING` 状态还没落盘，直接报状态不匹配。现在 `actingStream`（[源码](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/ReActAgent.java#L4604-L4618)）在识别到 `RequireUserConfirmEvent` 时，**先执行 `saveStateToSession(this)`，成功后再 `emitEvent` 推给订阅方**。若未配置日志或独立存储，保存操作只会空完成，跨实例接收确认仍需共享存储。
 3. **`evaluatePermissions` 改看引擎自身上下文（`#3361`）**：`boolean useEngine = !permissionEngine.getContext().isTrivial()`（`L4954`），确保持久化会话本身没存规则、但 Builder 注入了全局规则时，依然完整走权限引擎评估。
 
+五种权限模式的完整矩阵、规则为什么没有匹配，以及“始终允许”何时生效，见[第 13 章](13-Core权限决策与优雅停机.md)。
+
 ## 3.6 收尾、失败保存与异常/暂停分流
 
 [usingWhen](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/agent/AgentBase.java#L415-L427) 的三个清理入口只反映响应式信号。判断任务是否完成还要看 [RunOutcome](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/agent/RunOutcome.java#L57-L74) 和 [InvocationRecorder.finish](https://github.com/agentscope-ai/agentscope-java/blob/bd308edb170cf7c99637ed2597e25a31b4166c48/agentscope-core/src/main/java/io/agentscope/core/journal/InvocationRecorder.java#L989-L1035)。例如超过迭代上限后可能收到一条总结消息，资源按 `completed` 清理，但 `run/end.status` 为 `failed`。
